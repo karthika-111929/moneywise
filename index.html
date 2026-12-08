@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoneyWise - Pocket Money Tracker</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f1f5ff;color:#111}
+header{background:#4f46e5;color:#fff;padding:18px;text-align:center}
+.wrap{max-width:900px;margin:auto;padding:14px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 12px;font-size:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.stat{background:#eef2ff;border-radius:12px;padding:14px;text-align:center}
+.stat b{font-size:22px;display:block}
+label{font-size:13px;font-weight:bold;display:block;margin:10px 0 5px}
+input,select{width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:15px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:10px;padding:12px 16px;font-weight:bold;cursor:pointer}
+.btn{background:#4f46e5;color:#fff;width:100%;margin-top:14px}
+.btn2{background:#e0e7ff}.btn-danger{background:#fee2e2;color:#991b1b}
+.entry{border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px}
+.bar{height:14px;background:#e5e7eb;border-radius:99px;overflow:hidden}
+.fill{height:100%;background:#22c55e;width:0%}
+.alert{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px;margin-bottom:10px}
+canvas{width:100%!important;height:180px!important}
+@media(max-width:600px){.grid,.row{grid-template-columns:1fr}.entry{flex-direction:column}}
+</style>
+</head>
+<body>
+<header><h1>💰 MoneyWise</h1><p>Pocket Money & Savings Tracker</p></header>
+<div class="wrap">
+<div class="card"><h2>📊 Dashboard</h2>
+<div class="grid">
+<div class="stat"><span>Total Received</span><b id="tIn">₹0</b></div>
+<div class="stat"><span>Total Spent</span><b id="tOut">₹0</b></div>
+<div class="stat"><span>Balance</span><b id="tBal">₹0</b></div>
+</div>
+<p><b>This Week Spent:</b> <span id="weekOut">₹0</span> | <b>Entries:</b> <span id="count">0</span></p>
+<canvas id="chart" width="800" height="180"></canvas>
+</div>
+<div class="card"><h2>🎯 Savings Goal</h2>
+<label>Goal Name</label><input id="gName" placeholder="e.g. Headphones">
+<div class="row"><div><label>Target Amount ₹</label><input id="gAmt" type="number" placeholder="2000"></div>
+<div><label>Target Date</label><input id="gDate" type="date"></div></div>
+<button class="btn" onclick="saveGoal()">Save Goal</button>
+<div style="margin-top:12px"><b id="goalText">No goal yet</b><div class="bar" style="margin-top:8px"><div class="fill" id="goalFill"></div></div><p id="goalPct"></p></div>
+</div>
+<div class="card"><h2>🔔 Smart Alerts</h2><div id="alertBox"></div></div>
+<div class="card"><h2 id="formTitle">➕ Add Entry</h2>
+<div class="row"><div><label>Type</label><select id="type"><option value="income">Income - Received</option><option value="expense">Expense - Spent</option></select></div>
+<div><label>Amount ₹ *</label><input id="amt" type="number" placeholder="500"></div></div>
+<div class="row"><div><label>Category</label><select id="cat"><option>Pocket Money</option><option>Food and snacks</option><option>Travel</option><option>Books</option><option>Entertainment</option></select></div>
+<div><label>Date *</label><input id="date" type="date"></div></div>
+<label>Note</label><input id="note" placeholder="e.g. Lunch">
+<p id="err" style="color:red"></p>
+<button class="btn" onclick="saveEntry()">Save Entry</button>
+<button class="btn btn2" onclick="resetForm()" style="display:none" id="cancelBtn">Cancel Edit</button>
+</div>
+<div class="card"><h2>🔍 Filter / Search</h2>
+<div class="row"><div><label>Search</label><input id="search" oninput="render()" placeholder="Search..."></div>
+<div><label>Category Filter</label><select id="fCat" onchange="render()"><option value="">All Categories</option><option>Pocket Money</option><option>Food and snacks</option><option>Travel</option><option>Books</option><option>Entertainment</option></select></div></div>
+<div class="row"><div><label>From Date</label><input type="date" id="fFrom" onchange="render()"></div>
+<div><label>To Date</label><input type="date" id="fTo" onchange="render()"></div></div>
+</div>
+<div class="card"><h2>🧾 History - Newest First</h2><div id="list"></div></div>
+</div>
+<script>
+let entries=JSON.parse(localStorage.getItem('moneywise_entries')||'[]');
+let goal=JSON.parse(localStorage.getItem('moneywise_goal')||'null');
+let editId=null;
+document.getElementById('date').valueAsDate=new Date();
+if(entries.length===0){entries=[{id:1,type:'income',amt:1000,cat:'Pocket Money',date:new Date().toISOString().slice(0,10),note:'Weekly pocket money'},{id:2,type:'expense',amt:120,cat:'Food and snacks',date:new Date().toISOString().slice(0,10),note:'Lunch'},{id:3,type:'expense',amt:80,cat:'Travel',date:new Date().toISOString().slice(0,10),note:'Bus fare'}];save();}
+if(goal){document.getElementById('gName').value=goal.name;document.getElementById('gAmt').value=goal.amt;document.getElementById('gDate').value=goal.date;}
+function save(){localStorage.setItem('moneywise_entries',JSON.stringify(entries));if(goal)localStorage.setItem('moneywise_goal',JSON.stringify(goal));}
+function saveGoal(){let n=document.getElementById('gName').value.trim(),a=Number(document.getElementById('gAmt').value),d=document.getElementById('gDate').value;if(!n||!a||a<=0||!d){alert('Enter valid goal name, amount > 0 and date');return;}goal={name:n,amt:a,date:d};save();render();alert('Goal saved!');}
+function saveEntry(){let type=document.getElementById('type').value,amt=Number(document.getElementById('amt').value),cat=document.getElementById('cat').value,date=document.getElementById('date').value,note=document.getElementById('note').value.trim();let err=document.getElementById('err');err.textContent='';if(!amt||amt<=0){err.textContent='Amount must be greater than 0';return;}if(!date){err.textContent='Select a valid date';return;}if(new Date(date)>new Date()){err.textContent='Date cannot be in future';return;}if(editId){let e=entries.find(x=>x.id===editId);e.type=type;e.amt=amt;e.cat=cat;e.date=date;e.note=note;editId=null;document.getElementById('formTitle').textContent='➕ Add Entry';document.getElementById('cancelBtn').style.display='none';}else{entries.push({id:Date.now(),type,amt,cat,date,note});}save();resetForm();render();}
+function resetForm(){document.getElementById('amt').value='';document.getElementById('note').value='';document.getElementById('date').valueAsDate=new Date();document.getElementById('err').textContent='';}
+function editEntry(id){let e=entries.find(x=>x.id===id);editId=id;document.getElementById('type').value=e.type;document.getElementById('amt').value=e.amt;document.getElementById('cat').value=e.cat;document.getElementById('date').value=e.date;document.getElementById('note').value=e.note;document.getElementById('formTitle').textContent='✏️ Edit Entry';document.getElementById('cancelBtn').style.display='block';window.scrollTo({top:0,behavior:'smooth'});}
+function delEntry(id){if(confirm('Delete this entry?')){entries=entries.filter(x=>x.id!==id);save();render();}}
+function render(){let s=document.getElementById('search').value.toLowerCase(),fc=document.getElementById('fCat').value,ff=document.getElementById('fFrom').value,ft=document.getElementById('fTo').value;let filtered=[...entries].sort((a,b)=>new Date(b.date)-new Date(a.date));if(s)filtered=filtered.filter(e=>(e.note+' '+e.cat).toLowerCase().includes(s));if(fc)filtered=filtered.filter(e=>e.cat===fc);if(ff)filtered=filtered.filter(e=>e.date>=ff);if(ft)filtered=filtered.filter(e=>e.date<=ft);let tin=entries.filter(e=>e.type==='income').reduce((a,e)=>a+e.amt,0);let tout=entries.filter(e=>e.type==='expense').reduce((a,e)=>a+e.amt,0);let bal=tin-tout;document.getElementById('tIn').textContent='₹'+tin;document.getElementById('tOut').textContent='₹'+tout;document.getElementById('tBal').textContent='₹'+bal;document.getElementById('count').textContent=entries.length;let today=new Date();let weekAgo=new Date();weekAgo.setDate(today.getDate()-6);let weekOut=entries.filter(e=>e.type==='expense'&&new Date(e.date)>=weekAgo).reduce((a,e)=>a+e.amt,0);document.getElementById('weekOut').textContent='₹'+weekOut;let cats=['Food and snacks','Travel','Books','Entertainment'];let vals=cats.map(c=>entries.filter(e=>e.type==='expense'&&e.cat===c).reduce((a,e)=>a+e.amt,0));let cv=document.getElementById('chart'),ctx=cv.getContext('2d');ctx.clearRect(0,0,800,180);let max=Math.max(...vals,1);vals.forEach((v,i)=>{let h=v/max*120;ctx.fillStyle='#4f46e5';ctx.fillRect(20+i*180,160-h,80,h);ctx.fillStyle='#111';ctx.font='13px Arial';ctx.fillText(cats[i].split(' ')[0],30+i*180,178);ctx.fillText('₹'+v,30+i*180,150-h);});if(goal){let pct=Math.min(100,Math.round(bal/goal.amt*100));if(pct<0)pct=0;document.getElementById('goalText').textContent=goal.name+' - ₹'+bal+' / ₹'+goal.amt+' by '+goal.date;document.getElementById('goalFill').style.width=pct+'%';document.getElementById('goalPct').textContent=pct+'% completed';}let alerts=[];if(goal){let days=Math.ceil((new Date(goal.date)-today)/(1000*60*60*24));let need=goal.amt-bal;if(days>0&&need>0)alerts.push(`📅 Save ₹${Math.ceil(need/days)} a day to reach your goal in ${days} days.`);else if(need<=0)alerts.push(`🎉 Goal Reached! You saved enough for ${goal.name}.`);else if(days<=0)alerts.push(`⏰ Goal date ${goal.date} has passed.`);}let totalExp=entries.filter(e=>e.type==='expense').reduce((a,e)=>a+e.amt,0);if(totalExp>0){let byCat={};entries.filter(e=>e.type==='expense').forEach(e=>{byCat[e.cat]=(byCat[e.cat]||0)+e.amt;});let topCat=Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a])[0];let pct=Math.round(byCat[topCat]/totalExp*100);alerts.push(`💡 ${topCat} are ${pct}% of your spending.`);}if(alerts.length===0)alerts.push('✅ Add entries to see smart alerts.');document.getElementById('alertBox').innerHTML=alerts.map(a=>`<div class="alert">${a}</div>`).join('');document.getElementById('list').innerHTML=filtered.length?filtered.map(e=>`<div class="entry"><div><b>${e.type==='income'?'⬆️ +₹':'⬇️ -₹'}${e.amt} • ${e.cat}</b><br><small>${e.date} • ${e.note||'No note'}</small></div><div><button class="btn2" onclick="editEntry(${e.id})">Edit</button> <button class="btn-danger" onclick="delEntry(${e.id})">Delete</button></div></div>`).join(''):'<p>No entries found.</p>';}
+render();
+</script>
+</body>
+  </html>
